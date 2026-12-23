@@ -1,0 +1,82 @@
+name: Verify Erdős #201(ii) Deficient Hosts
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run deterministic verifier self-test
+        run: python3 verify.py --self-test
+
+      - name: Run full deterministic certificate & theorem verifier
+        run: python3 verify.py
+
+      - name: Compile independent C exact solvers (r8, r9dp, r9res)
+        run: |
+          mkdir -p build
+          gcc -O3 -Wall -Wextra -Wno-unused-result src/r8.c -o build/r8 -lm
+          gcc -O3 -Wall -Wextra -Wno-unused-result src/r9dp.c -o build/r9dp -lm
+          gcc -O3 -Wall -Wextra -Wno-unused-result src/r9res.c -o build/r9res -lm
+
+      - name: Run C solver self-tests and structural census
+        run: |
+          ./build/r9dp selftest 300
+          ./build/r9dp selftest9 300
+          ./build/r9res data/r3_table_211.txt > build/res_out.json
+          python3 - <<'EOF'
+          import json
+          r = json.load(open("build/res_out.json"))
+          assert r["bruteforce_control_violations"] == 0
+          assert r["r1_violations"] == 0
+          assert r["coupled"]["c1_violations"] == 0
+          assert r["table"]["deficient_sizes"] == 35
+          assert r["table"]["best_lag"] == 2 and r["table"]["at_total_size"] == 41
+          assert r["table"]["best_lag_two_parts_or_more"] == 0 and r["table"]["at_total_size_two_parts_or_more"] == 16
+          print("r9res CI check PASS")
+          EOF
+
+      - name: Re-compute exact f(A) for headline hosts in CI
+        run: |
+          python3 - <<'EOF'
+          import json, subprocess
+
+          sets = json.load(open("data/sets.json"))["hosts"]
+          by_id = {h["id"]: h for h in sets}
+
+          # Dual-solver exact replay (both r8 two-search engine and r9dp suffix DP)
+          dual_ids = ["n41_lag2_1", "n41_lag2_2", "n41_lag2_3", "n60_a", "n60_b", "n64_a", "n64_b"]
+          for hid in dual_ids:
+              h = by_id[hid]
+              line = ",".join(str(x) for x in h["host"]) + "\n"
+              p_dp = subprocess.run(["./build/r9dp"], input=line, text=True, capture_output=True, check=True)
+              rec_dp = json.loads(p_dp.stdout.strip())
+              assert rec_dp["N"] == h["N"] and rec_dp["f"] == h["f"], f"r9dp mismatch on {hid}: {rec_dp}"
+
+              p_r8 = subprocess.run(["./build/r8", "dissect", "r3file=data/r3_table_211.txt", "nodef", "noprofile", "Bboth"], input=line, text=True, capture_output=True, check=True)
+              rec_r8 = json.loads(p_r8.stdout.strip())
+              assert rec_r8["N"] == h["N"] and rec_r8["f"] == h["f"] and rec_r8["fB"] == h["f"] and rec_r8["agree"] == 1, f"r8 mismatch on {hid}: {rec_r8}"
+              print(f"DUAL_EXACT_OK {hid}: N={h['N']} f={h['f']} r9dp={rec_dp['seconds']}s r8={rec_r8['seconds']}s")
+
+          # Suffix-DP exact replay for N=74, 76, 77 headline hosts
+          dp_ids = ["n74_c53", "n74_c91", "n76_m73_1", "n76_p75c2", "n77_q77"]
+          for hid in dp_ids:
+              h = by_id[hid]
+              line = ",".join(str(x) for x in h["host"]) + "\n"
+              p_dp = subprocess.run(["./build/r9dp"], input=line, text=True, capture_output=True, check=True)
+              rec_dp = json.loads(p_dp.stdout.strip())
+              assert rec_dp["N"] == h["N"] and rec_dp["f"] == h["f"], f"r9dp mismatch on {hid}: {rec_dp}"
+              print(f"R9DP_EXACT_OK {hid}: N={h['N']} f={h['f']} nodes={rec_dp['nodes']} seconds={rec_dp['seconds']}s")
+          EOF

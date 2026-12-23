@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Deficient Hosts (N = 60, 64, 76, 77), Exact m = 73 Classification, and Structural Obstructions for Erdős Problem #201(ii)"
+type: software
+version: "0.1.0"
+date-released: "2026-12-23"
+license: "Apache-2.0"
+repository-code: "https://github.com/rolottr/erdos-201-deficient-hosts"
+authors:
+  - alias: "rolottr"
+abstract: >-
+  Verified partial results toward Erdős Problem #201(ii) (k = 3): four new
+  deficient integer host sizes N = 60, 64, 76, 77 (extending the known frontier
+  from N <= 75 to N = 77 and 29 deficient sizes above 16), three independent
+  dilated-interval lag-2 hosts at N = 41, the exact 22-set classification of
+  2*[0,73) u C, complete m = 81 sum-blocking impossibility, and structural /
+  coupled-union obstruction theorems through N = 211. The full Erdős #201(ii)
+  limit conjecture remains open.
+keywords:
+  - Erdős problems
+  - Erdős Problem 201
+  - arithmetic progressions
+  - Roth numbers
+  - additive combinatorics
